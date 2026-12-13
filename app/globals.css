@@ -1,0 +1,79 @@
+@import 'tailwindcss';
+
+/* ---- Design tokens (light by default, dark via system preference) ---- */
+:root {
+  --bg: #f3f0e8;
+  --surface: #fbfaf7;
+  --text: #292e30;
+  --muted: #68716d;
+  --line: #ded9ce;
+  --brand: #547c70;
+  --brand-text: #ffffff;
+  --brand-soft: #dce7e1;
+  --accent: #b6a58a;
+  --accent-text: #292e30;
+  --primary: #547c70;
+  --primary-text: #ffffff;
+  --focus: #547c70;
+  --danger: #a94442;
+  --ok: #547c70;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #292e30;
+    --surface: #343b3c;
+    --text: #f3f0e8;
+    --muted: #c2bbae;
+    --line: #505957;
+    --brand-soft: #6f9387;
+    --primary: #b6a58a;
+    --primary-text: #292e30;
+    --focus: #9bb7aa;
+    --danger: #e28a83;
+    --ok: #9bb7aa;
+    color-scheme: dark;
+  }
+}
+
+/* Expose the tokens as Tailwind colors: bg-bg, bg-surface, text-ink, border-line, ... */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-fg: var(--brand-text);
+  --color-brand-soft: var(--brand-soft);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-text);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-text);
+  --color-focus: var(--focus);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+  --font-sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --animate-rise: rise 0.25s ease;
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@layer base {
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  :where(a, button, input, select, textarea):focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
