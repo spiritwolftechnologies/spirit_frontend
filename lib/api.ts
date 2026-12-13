@@ -2,7 +2,6 @@ import { store } from './storage';
 
 // Change via .env.local (NEXT_PUBLIC_API_BASE_URL) when the API is deployed elsewhere.
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'https://spirit-backend-g9jn.vercel.app';
-export const GITHUB_AUTH_URL = process.env.NEXT_PUBLIC_GITHUB_AUTH_URL ?? '';
 
 export const ROUTES = {
   login: '/api/auth/login',
@@ -126,6 +125,31 @@ export interface AnalysisPayload {
   externalResearch: boolean;
 }
 
+export interface AnalysisReport {
+  executiveSummary?: string;
+  recommendation?: string;
+  confidence?: 'low' | 'medium' | 'high';
+  keyConsiderations?: string[];
+  nextSteps?: string[];
+  assumptions?: string[];
+  risks?: string[];
+}
+
+export interface AnalysisRecord {
+  id: string;
+  decision: string;
+  report: AnalysisReport;
+  createdAt: string;
+}
+
+export interface CreateAnalysisResponse {
+  analysis: AnalysisRecord;
+}
+
+export interface AnalysisHistoryResponse {
+  analyses: AnalysisRecord[];
+}
+
 export const api = {
   async login(email: string, password: string): Promise<Json> {
     try {
@@ -148,8 +172,8 @@ export const api = {
   logout: () => http('POST', ROUTES.logout).catch(() => {}),
   getOnboarding: () => http('GET', ROUTES.onboarding),
   saveOnboarding: (onboarding: OnboardingPayload) => http('POST', ROUTES.onboarding, { onboarding }),
-  createAnalysis: (payload: AnalysisPayload) => http('POST', ROUTES.analysis, payload),
-  getAnalysisHistory: () => http('GET', ROUTES.history),
+  createAnalysis: (payload: AnalysisPayload) => http<CreateAnalysisResponse>('POST', ROUTES.analysis, payload),
+  getAnalysisHistory: () => http<AnalysisHistoryResponse>('GET', ROUTES.history),
 };
 
 export function authErrorMessage(e: ApiError): { text: string; note: string } {
@@ -165,15 +189,6 @@ export function authErrorMessage(e: ApiError): { text: string; note: string } {
   return { text, note: showNote ? 'Please check that the ATLAS server is running and try again.' : '' };
 }
 
-export function startSocial(p: 'Google' | 'GitHub'): string {
-  if (p === 'GitHub') {
-    if (!GITHUB_AUTH_URL) {
-      return 'GitHub sign-in isn’t configured yet. Set NEXT_PUBLIC_GITHUB_AUTH_URL to your backend’s GitHub login route, or log in with email.';
-    }
-    window.location.href = GITHUB_AUTH_URL;
-    return '';
-  }
-  // The backend performs the OAuth authorization-code flow; no client ID/secret belongs here.
+export function startGoogleSocial(): void {
   window.location.href = API_BASE + ROUTES.google;
-  return '';
 }

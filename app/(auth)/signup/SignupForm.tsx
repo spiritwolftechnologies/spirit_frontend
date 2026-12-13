@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, startSocial, type ApiError } from '@/lib/api';
+import { api, startGoogleSocial, type ApiError } from '@/lib/api';
 import { confirmError, focusId, validateEmail, validateNewPassword } from '@/lib/validation';
 import SocialButtons from '@/components/SocialButtons';
 import TextField from '@/components/TextField';
@@ -23,7 +23,6 @@ export default function SignupForm() {
   const [terms, setTerms] = useState(false);
   const [errs, setErrs] = useState<Errs>({});
   const [formErr, setFormErr] = useState<ApiError | null>(null);
-  const [socialErr, setSocialErr] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: FormEvent) {
@@ -57,8 +56,7 @@ export default function SignupForm() {
     <section className={ui.view} aria-labelledby="h-signup">
       <h2 id="h-signup" className={ui.h2}>Create your account</h2>
       <p className={ui.sub}>Free to start. No credit card needed.</p>
-      <SocialButtons onSelect={(p) => setSocialErr(startSocial(p))} />
-      <div className="mt-3 text-[13px] text-danger" role="alert">{socialErr}</div>
+      <SocialButtons onGoogleSelect={startGoogleSocial} />
       <div className="my-6 flex items-center gap-3.5 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">or sign up with email</div>
       <form onSubmit={onSubmit} noValidate>
         <TextField id="s-name" label="Full name" type="text" autoComplete="name" placeholder="Your name"

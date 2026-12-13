@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, startSocial, type ApiError } from '@/lib/api';
+import { api, startGoogleSocial, type ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { focusId, validateEmail } from '@/lib/validation';
 import SocialButtons from '@/components/SocialButtons';
@@ -20,7 +20,6 @@ export default function LoginForm() {
   const [errs, setErrs] = useState<{ email?: string; pw?: string }>({});
   const [formErr, setFormErr] = useState<ApiError | null>(null);
   const [verified, setVerified] = useState(false);
-  const [socialErr, setSocialErr] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -57,13 +56,8 @@ export default function LoginForm() {
     <section className={ui.view} aria-labelledby="h-login">
       <h2 id="h-login" className={ui.h2}>Welcome back</h2>
       <p className={ui.sub}>Log in to your ATLAS account.</p>
-      <SocialButtons
-        onSelect={(p) => {
-          setNotice('');
-          setSocialErr(startSocial(p));
-        }}
-      />
-      <div className="mt-3 text-[13px] text-danger" role="alert">{socialErr || notice}</div>
+      <SocialButtons onGoogleSelect={() => { setNotice(''); startGoogleSocial(); }} />
+      <div className="mt-3 text-[13px] text-danger" role="alert">{notice}</div>
       <div className="my-6 flex items-center gap-3.5 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">or log in with email</div>
       <form onSubmit={onSubmit} noValidate>
         <TextField id="l-email" label="Email" type="email" autoComplete="email" placeholder="you@example.com"
