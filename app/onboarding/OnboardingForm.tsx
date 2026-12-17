@@ -6,20 +6,22 @@ import { api, type ApiError, type OnboardingPayload } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { focusId } from '@/lib/validation';
 import { flow } from '@/lib/ui';
+import { store } from '@/lib/storage';
 
 type Form = Omit<OnboardingPayload, 'competitors'> & { competitors: string };
 type ListKey = 'customerTypes' | 'geographicMarkets' | 'competitiveMoats' | 'quarterlyGoals';
 type TextKey = Exclude<keyof Form, ListKey>;
 
 const empty: Form = {
-  businessName: '', industry: '', stage: '', description: '', targetCustomerProfile: '',
+  businessName: '', industry: '', businessModel: '', products: '', stage: '', description: '', targetCustomerProfile: '',
   customerTypes: [], geographicMarkets: [], averageDealSize: '', salesMotion: '', competitors: '',
   pricingModel: '', competitiveMoats: [], pricingFriction: '', quarterlyGoals: [], biggestObstacle: '',
   businessInquiry: '', planningHorizon: '3 Months',
+  monthlyRevenue: '', monthlyCosts: '',
 };
 
 const required: [TextKey, string][][] = [
-  [['businessName', 'Enter your business name.'], ['industry', 'Enter your industry.'], ['stage', 'Choose your business stage.'], ['description', 'Describe your business.']],
+  [['businessName', 'Enter your business name.'], ['industry', 'Enter your industry.'], ['businessModel', 'Choose your business model.'], ['products', 'Describe your products or services.'], ['stage', 'Choose your business stage.']],
   [['targetCustomerProfile', 'Describe your target customer profile.']],
   [],
   [['businessInquiry', 'Enter the business question you want help with.']],
@@ -59,6 +61,30 @@ export default function OnboardingForm() {
   const [f, setF] = useState<Form>(empty);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void api.getWorkspaces().then(async ({ workspaces }) => {
+      let selectedId = store.get<string>('sw.workspaceId');
+      if (!selectedId || !workspaces.some((workspace) => workspace.id === selectedId && workspace.status === 'active')) {
+        if (!workspaces.length) {
+          const created = await api.createWorkspace('My Business');
+          selectedId = created.workspace.id;
+        } else {
+          const active = workspaces.find((workspace) => workspace.status === 'active');
+          selectedId = active?.id || workspaces[0].id;
+          if (!active) await api.restoreWorkspace(selectedId);
+        }
+        store.set('sw.workspaceId', selectedId);
+      }
+      if (active) void api.getOnboarding().then((result) => {
+        if (result.completed) setEditing(true);
+        if (result.onboarding) setF((current) => ({ ...current, ...result.onboarding, competitors: (result.onboarding.competitors || []).join(', ') }));
+      }).catch(() => {});
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [router]);
 
   useEffect(() => {
     if (notice) {
@@ -93,6 +119,15 @@ export default function OnboardingForm() {
         return false;
       }
     }
+    const selections: Partial<Record<ListKey, string>> = step === 1
+      ? { customerTypes: 'Choose at least one customer type.', geographicMarkets: 'Choose at least one geographic market.' }
+      : step === 3 ? { quarterlyGoals: 'Choose at least one quarterly goal.' } : {};
+    for (const [key, message] of Object.entries(selections) as [ListKey, string][]) {
+      if (!f[key].length) {
+        setError(message);
+        return false;
+      }
+    }
     return true;
   }
 
@@ -115,7 +150,7 @@ export default function OnboardingForm() {
     };
     setBusy(true);
     try {
-      const result = await api.saveOnboarding(payload);
+      const result = editing ? await api.updateOnboarding(payload) : await api.saveOnboarding(payload);
       if (result && result.completed === false) {
         setError('The server did not confirm onboarding completion. Please review your answers.');
         return;
@@ -144,7 +179,9 @@ export default function OnboardingForm() {
               <div className={flow.grid}>
                 <Field id="ob-businessName" label="Business name"><input className={flow.input} id="ob-businessName" required value={f.businessName} onChange={(e) => text('businessName').onChange(e.target.value)} /></Field>
                 <Field id="ob-industry" label="Industry"><input className={flow.input} id="ob-industry" required placeholder="e.g. SaaS, healthcare, retail" value={f.industry} onChange={(e) => text('industry').onChange(e.target.value)} /></Field>
+                <Field id="ob-businessModel" label="Business model"><Select id="ob-businessModel" placeholder="Select model" options={['B2B', 'B2C', 'B2B2C', 'Marketplace', 'Subscription / SaaS', 'Services', 'Other']} {...text('businessModel')} /></Field>
                 <Field id="ob-stage" label="Business stage"><Select id="ob-stage" placeholder="Select stage" options={['Idea', 'Early-stage', 'Growing', 'Established', 'Scaling']} {...text('stage')} /></Field>
+                <Field id="ob-products" label="Products or services offered" full><textarea className={flow.textarea} id="ob-products" required value={f.products} onChange={(e) => text('products').onChange(e.target.value)} /></Field>
                 <Field id="ob-description" label="What does your business do?" full><textarea className={flow.textarea} id="ob-description" required value={f.description} onChange={(e) => text('description').onChange(e.target.value)} /></Field>
               </div>
             </div>
@@ -180,6 +217,8 @@ export default function OnboardingForm() {
                 <Field id="ob-biggestObstacle" label="Biggest current obstacle" full><Select id="ob-biggestObstacle" placeholder="Select" options={['Unclear ICP Definition', 'Customer Acquisition', 'Retention / Churn', 'Pricing', 'Competition', 'Product-Market Fit', 'Operational Scale']} {...text('biggestObstacle')} /></Field>
                 <Field id="ob-businessInquiry" label="What business question do you want help answering?" full><textarea className={flow.textarea} id="ob-businessInquiry" required placeholder="Describe the decision or challenge..." value={f.businessInquiry} onChange={(e) => text('businessInquiry').onChange(e.target.value)} /></Field>
                 <Field id="ob-planningHorizon" label="Planning horizon"><Select id="ob-planningHorizon" options={['3 Months', '6 Months', '12 Months', '12+ Months']} {...text('planningHorizon')} /></Field>
+                <Field id="ob-monthlyRevenue" label="Current monthly revenue · optional"><input className={flow.input} id="ob-monthlyRevenue" inputMode="decimal" placeholder="e.g. 100000" value={f.monthlyRevenue} onChange={(e) => text('monthlyRevenue').onChange(e.target.value)} /></Field>
+                <Field id="ob-monthlyCosts" label="Current monthly costs · optional"><input className={flow.input} id="ob-monthlyCosts" inputMode="decimal" placeholder="e.g. 70000" value={f.monthlyCosts} onChange={(e) => text('monthlyCosts').onChange(e.target.value)} /></Field>
               </div>
             </div>
           )}

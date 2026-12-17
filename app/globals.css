@@ -1,5 +1,12 @@
 @import 'tailwindcss';
 
+@media print {
+  header, form, button, nav { display: none !important; }
+  body { background: white !important; }
+  main { max-width: none !important; padding: 0 !important; }
+  section { break-inside: avoid; }
+}
+
 /* ---- Design tokens (light by default, dark via system preference) ---- */
 :root {
   --bg: #f3f0e8;

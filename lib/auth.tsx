@@ -50,6 +50,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // After any successful authentication: onboarding done -> analysis, otherwise onboarding.
   const afterAuthentication = useCallback(async () => {
     try {
+      const { workspaces } = await api.getWorkspaces();
+      let workspaceId = store.get<string>('sw.workspaceId');
+      if (!workspaceId || !workspaces.some((workspace) => workspace.id === workspaceId && workspace.status === 'active')) {
+        const active = workspaces.find((workspace) => workspace.status === 'active');
+        if (active) workspaceId = active.id;
+        else if (workspaces.length) {
+          workspaceId = workspaces[0].id;
+          await api.restoreWorkspace(workspaceId);
+        } else workspaceId = (await api.createWorkspace('My Business')).workspace.id;
+        store.set('sw.workspaceId', workspaceId);
+      }
       const data = await api.getOnboarding();
       router.replace(data?.completed ? '/analysis' : '/onboarding');
     } catch (e) {
@@ -129,7 +140,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(s);
         store.set('sw.session', s);
         setReady(true);
-        await afterAuthentication();
+        // Preserve the route a signed-in user explicitly opened. Onboarding
+        // routing happens after a new sign-in, not after every page reload.
       } catch (e) {
         const err = e as ApiError;
         setSession(null);

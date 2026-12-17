@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, type AnalysisRecord } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import AppNavigation from '@/components/AppNavigation';
 
 function Icon({ name, className = '' }: { name: 'spark' | 'history' | 'search' | 'arrow' | 'plus' | 'refresh'; className?: string }) {
   const paths = {
@@ -48,6 +49,10 @@ function ReportList({ title, items }: { title: string; items?: string[] }) {
 function Report({ analysis }: { analysis: AnalysisRecord }) {
   const reportRef = useRef<HTMLElement>(null);
   const confidence = analysis.report.confidence;
+  function downloadJson() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(analysis, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a'); link.href = url; link.download = `atlas-analysis-${analysis.id}.json`; link.click(); URL.revokeObjectURL(url);
+  }
 
   useEffect(() => {
     reportRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -62,7 +67,7 @@ function Report({ analysis }: { analysis: AnalysisRecord }) {
               <span className="size-2 rounded-full bg-[#a6c8ae]" />
               Decision brief
             </span>
-            <span className="text-xs text-white/65">{formatDate(analysis.createdAt)}</span>
+            <div className="flex items-center gap-3"><span className="text-xs text-white/65">{formatDate(analysis.createdAt)}</span><button type="button" onClick={() => window.print()} className="rounded-full border border-white/30 px-3 py-1.5 text-xs font-semibold print:hidden">Print / save PDF</button><button type="button" onClick={downloadJson} className="rounded-full border border-white/30 px-3 py-1.5 text-xs font-semibold print:hidden">Export JSON</button></div>
           </div>
           <h2 className="max-w-3xl text-2xl font-semibold leading-tight tracking-[-.02em] sm:text-[30px]">{analysis.decision}</h2>
           {analysis.report.executiveSummary && (
@@ -88,13 +93,32 @@ function Report({ analysis }: { analysis: AnalysisRecord }) {
         <ReportList title="Next steps" items={analysis.report.nextSteps} />
         <ReportList title="Risks" items={analysis.report.risks} />
         <ReportList title="Assumptions" items={analysis.report.assumptions} />
+        <ReportList title="Evidence backed facts" items={analysis.report.facts} />
+        <ReportList title="Calculations and methods" items={analysis.report.calculations} />
+        <ReportList title="Hypotheses to validate" items={analysis.report.hypotheses} />
       </div>
+      {analysis.report.scenarios && <section className="mt-4 grid gap-3 md:grid-cols-3">{(['bestCase', 'baseCase', 'worstCase'] as const).map((key) => analysis.report.scenarios?.[key] ? <article key={key} className="rounded-2xl border border-[#e6e9e4] bg-white p-5"><h3 className="text-sm font-bold uppercase tracking-[.12em] text-[#62736a]">{key.replace('Case', ' case')}</h3><p className="mt-2 text-sm leading-6 text-[#46544c]">{analysis.report.scenarios?.[key]}</p></article> : null)}</section>}
+      {!!analysis.report.internalEvidence?.length && <section className="mt-4 rounded-2xl border border-[#e6e9e4] bg-white p-5"><h3 className="mb-3 text-sm font-bold uppercase tracking-[.12em] text-[#62736a]">Workspace document evidence</h3><ul className="space-y-3">{analysis.report.internalEvidence.map((item) => <li key={item.documentId} className="text-sm"><strong>{item.fileName}</strong><p className="mt-1 text-[#46544c]">{item.excerpt}</p></li>)}</ul></section>}
+      {!!analysis.report.sources?.length && (
+        <section className="mt-4 rounded-2xl border border-[#e6e9e4] bg-white p-5">
+          <h3 className="mb-3 text-sm font-bold uppercase tracking-[.12em] text-[#62736a]">External sources</h3>
+          <ul className="space-y-3">
+            {analysis.report.sources.map((source, index) => (
+              <li key={`${source.url}-${index}`} className="text-sm leading-6">
+                <a className="font-semibold text-[#315e4b] underline" href={source.url} target="_blank" rel="noreferrer">{source.title}</a>
+                {source.publishedDate && <span className="ml-2 text-[#748078]">{source.publishedDate}</span>}
+                {source.content && <p className="mt-1 text-[#46544c]">{source.content}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </section>
   );
 }
 
 export default function AnalysisView() {
-  const { session, logout, endSession } = useAuth();
+  const { endSession } = useAuth();
   const [decision, setDecision] = useState('');
   const [details, setDetails] = useState('');
   const [context, setContext] = useState('');
@@ -138,8 +162,8 @@ export default function AnalysisView() {
       context: context.trim(),
       externalResearch,
     };
-    if (!payload.decision || !payload.details) {
-      setError('Add your decision and a few details to get started.');
+    if (payload.decision.length < 8) {
+      setError('Describe your decision in at least 8 characters.');
       return;
     }
 
@@ -174,22 +198,7 @@ export default function AnalysisView() {
 
   return (
     <div className="min-h-screen bg-[#f5f6f2] text-[#24352e]">
-      <header className="sticky top-0 z-20 border-b border-[#e5e9e3] bg-[#f8f9f6]/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-[72px] max-w-[1320px] items-center justify-between px-5 sm:px-8">
-          <a href="/analysis" className="flex items-center gap-3" aria-label="ATLAS analysis workspace">
-            <span className="grid size-10 place-items-center rounded-[14px] bg-[#25483d] text-[19px] font-bold text-white shadow-sm">A</span>
-            <span className="text-[17px] font-extrabold tracking-[.18em] text-[#25483d]">ATLAS</span>
-            <span className="hidden h-6 w-px bg-[#dce2dc] sm:block" />
-            <span className="hidden text-sm font-medium text-[#748078] sm:block">Decision workspace</span>
-          </a>
-          <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-[#66736b] sm:block">Welcome, {session?.name || 'there'}</span>
-            <button type="button" onClick={() => void logout()} className="rounded-full border border-[#dce3dc] bg-white px-4 py-2 text-sm font-semibold text-[#46584d] transition hover:border-[#9bb2a2] hover:bg-[#f5f8f4]">
-              Sign out
-            </button>
-          </div>
-        </div>
-      </header>
+      <AppNavigation />
 
       <main className="mx-auto max-w-[1320px] px-5 pb-16 pt-9 sm:px-8 sm:pt-12">
         <div className="mb-8 max-w-3xl">
@@ -233,11 +242,10 @@ export default function AnalysisView() {
               </div>
 
               <div>
-                <label htmlFor="atlas-details" className="mb-2 block text-sm font-semibold text-[#33463a]">What are your options? <span className="text-[#9b5b43]">*</span></label>
+                  <label htmlFor="atlas-details" className="mb-2 block text-sm font-semibold text-[#33463a]">What are your options? <span className="text-[#748078]">· optional</span></label>
                 <textarea
                   className="min-h-[112px] w-full resize-y rounded-[13px] border border-[#dce3dc] bg-[#fcfdfb] px-4 py-3.5 text-[15px] leading-6 text-[#273b31] outline-none transition placeholder:text-[#a0aaa2] focus:border-[#73917e] focus:ring-4 focus:ring-[#73917e]/10"
                   id="atlas-details"
-                  required
                   placeholder="Describe the options you’re considering and what a good outcome looks like..."
                   value={details}
                   onChange={(event) => setDetails(event.target.value)}
